@@ -27,8 +27,8 @@ const containerPluginSource = "/tmp/dsh-container-plugin";
 const containerPluginTarget = path.join(moduleRoot, "dsh-container-plugin");
 const containerPluginManifest = path.join(containerPluginTarget, "package.json");
 
-function requireExactAnchor(source, anchor, message) {
-  if (source.split(anchor).length !== 2) {
+function requireUniqueMatch(source, pattern, message) {
+  if ((source.match(pattern)?.length ?? 0) !== 1) {
     throw new Error(message);
   }
 }
@@ -48,38 +48,36 @@ if (
 // The container plugin's browser half loads through the same module loader and
 // settings slot every first-party browser package uses; assert both contracts
 // so a DSH refactor fails the build instead of shipping a blank settings page.
-const moduleLoaderAnchor = `window.__ModuleLoader__.load({
-\tid: "@deepseek-ai/dsh-client-ui-settings-models",
-\tfactory: (require) => {`;
-const settingsSectionAnchor = `ctx.slots.inject("settings.section", () => ctx.slots.register({
-\t\t\t\tname: "settings.section",
-\t\t\t\tid: "models",`;
+// First-party client bundles are minified in some releases, so match the API
+// shape rather than one particular formatting of it.
+const moduleLoaderPattern = /window\.__ModuleLoader__\.load\(\{\s*id:\s*["'`]@deepseek-ai\/dsh-client-ui-settings-models["'`]\s*,\s*factory:\s*(?:\(\s*require\s*\)|require)\s*=>/gu;
+const settingsSectionPattern = /ctx\.slots\.inject\(\s*["'`]settings\.section["'`]\s*,\s*\(\s*\)\s*=>\s*ctx\.slots\.register\(\{\s*name:\s*["'`]settings\.section["'`]\s*,\s*id:\s*["'`]models["'`]/gu;
 // The container plugin's host half owns one web route and asks Connection to
 // admit each request; assert both services expose the entry points it calls.
-const admissionAnchor = "requestRejection(request) {";
-const webRouteAnchor = "register(route) {";
+const admissionPattern = /requestRejection\s*\(\s*request\s*\)\s*\{/gu;
+const webRoutePattern = /register\s*\(\s*route\s*\)\s*\{/gu;
 const settingsExtensionSource = await readFile(settingsModelsClient, "utf8");
 const connectionExtensionSource = await readFile(connectionServer, "utf8");
 const webServerSource = await readFile(webServerPackage, "utf8");
 
-requireExactAnchor(
+requireUniqueMatch(
   settingsExtensionSource,
-  moduleLoaderAnchor,
+  moduleLoaderPattern,
   "DSH 浏览器模块加载器已变化，需要复核容器插件入口",
 );
-requireExactAnchor(
+requireUniqueMatch(
   settingsExtensionSource,
-  settingsSectionAnchor,
+  settingsSectionPattern,
   "DSH 设置 section 扩展点已变化，需要复核容器设置页注册",
 );
-requireExactAnchor(
+requireUniqueMatch(
   connectionExtensionSource,
-  admissionAnchor,
+  admissionPattern,
   "DSH Connection 请求放行接口已变化，需要复核容器 RPC channel",
 );
-requireExactAnchor(
+requireUniqueMatch(
   webServerSource,
-  webRouteAnchor,
+  webRoutePattern,
   "DSH Web 路由注册接口已变化，需要复核容器 RPC channel",
 );
 
