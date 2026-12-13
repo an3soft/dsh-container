@@ -1,4 +1,8 @@
-FROM node:24-bookworm-slim AS auth-relay-build
+# Pinned multi-arch manifest list (amd64/arm64). Update this digest deliberately
+# when taking a new Node base image; the tag alone is not reproducible.
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+
+FROM ${NODE_IMAGE} AS auth-relay-build
 
 WORKDIR /build
 
@@ -15,7 +19,7 @@ COPY docker/auth-relay/test ./test
 RUN pnpm test \
     && pnpm prune --prod
 
-FROM node:24-bookworm-slim
+FROM ${NODE_IMAGE}
 
 ENV DSH_HOME=/home/node/.dsh \
     DSH_PERMISSION_MODE=danger-full-access \
@@ -29,24 +33,38 @@ RUN apt-get update \
         ca-certificates \
         curl \
         fd-find \
+        file \
         g++ \
         git \
         jq \
+        less \
+        libgssapi-krb5-2 \
+        libicu72 \
+        lsof \
         make \
+        netcat-openbsd \
         openssh-client \
+        procps \
         python3 \
         ripgrep \
+        shellcheck \
+        tzdata \
+        unzip \
+        zip \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/bin/fdfind /usr/local/bin/fd \
     && corepack enable \
     && corepack install --global pnpm@11.7.0
 
+# DSH is resolved at build time. `latest` is re-resolved only when this layer
+# is rebuilt without cache; use an exact version in .env for a stable image.
 ARG DSH_CONTAINER_DSH_VERSION=latest
 
 RUN mkdir -p /opt/dsh \
     && cd /opt/dsh \
     && pnpm init --bare --no-init-package-manager \
     && pnpm config set node-linker hoisted --location=project \
+    && printf 'overrides:\n  "@opentelemetry/api": "1.9.1"\n  "@modelcontextprotocol/client": "2.3.0"\n  "fflate": "0.8.3"\n  "undici": "8.12.2"\n  "zod": "4.6.6"\n' >> pnpm-workspace.yaml \
     && dsh_resolved_version="$(pnpm view "@deepseek-ai/dsh@${DSH_CONTAINER_DSH_VERSION}" version --json \
         | jq -er 'if type == "string" then . else error("expected one resolved DSH version") end')" \
     && pnpm add --save-exact \
@@ -95,6 +113,35 @@ COPY --chown=root:root \
 
 RUN ln -s /usr/local/lib/dsh-container/entrypoint.sh /usr/local/bin/dsh-container-entrypoint \
     && chmod 0755 /usr/local/lib/dsh-container/entrypoint.sh
+
+# Official .NET SDK tarball, verified against the SHA512 from
+# https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/10.0/releases.json
+# (release 10.0.13, SDK 10.0.402). If you bump DOTNET_SDK_VERSION, update both
+# SHA512 values from that file. The SDK still lands in /usr/share/dotnet and keeps
+# the /usr/local/bin/dotnet symlink, so existing paths and skills do not change.
+ARG DOTNET_SDK_VERSION=10.0.402
+ARG TARGETARCH
+
+RUN case "${TARGETARCH}" in \
+        amd64) dotnet_rid="linux-x64"; dotnet_sha512="1904a98dda2db34ba78ba3c4fb1b224455329af91c341d83547843c1839e112b04ae699ee92fa2449a8f62249196a938723078c0c60b9f65c88539d5687729c2" ;; \
+        arm64) dotnet_rid="linux-arm64"; dotnet_sha512="db85ae85527251fbb1290720ac3bf324bb1d9eea74516ef291ed4bb1f8ff6ec63a17593367f49b456115e8b24ead6d0c2ece2801e501f36a6cd4444ed01a498f" ;; \
+        *) printf 'dsh-container: unsupported TARGETARCH %s\n' "${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL "https://builds.dotnet.microsoft.com/dotnet/Sdk/${DOTNET_SDK_VERSION}/dotnet-sdk-${DOTNET_SDK_VERSION}-${dotnet_rid}.tar.gz" \
+        -o /tmp/dotnet-sdk.tar.gz \
+    && printf '%s  %s\n' "$dotnet_sha512" /tmp/dotnet-sdk.tar.gz | sha512sum -c - \
+    && mkdir -p /usr/share/dotnet \
+    && tar -xzf /tmp/dotnet-sdk.tar.gz -C /usr/share/dotnet \
+    && rm -f /tmp/dotnet-sdk.tar.gz \
+    && ln -sfn /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+    && DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet --version
+
+ENV DOTNET_ROOT=/usr/share/dotnet \
+    PATH=/usr/share/dotnet:$PATH \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
+    TESTINGPLATFORM_TELEMETRY_OPTOUT=1
 
 USER node
 WORKDIR /home/node
