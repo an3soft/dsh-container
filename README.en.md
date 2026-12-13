@@ -1,8 +1,6 @@
-English | [简体中文](README.md)
+English | [Русский](README.md)
 
 # dsh-container
-
-[![GHCR](https://github.com/omdsh-dev/dsh-container/actions/workflows/publish-ghcr.yaml/badge.svg)](https://github.com/omdsh-dev/dsh-container/actions/workflows/publish-ghcr.yaml)
 
 `dsh-container` packages the npm release of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) as a ready-to-run Docker service for `linux/amd64` and `linux/arm64`.
 
@@ -21,26 +19,39 @@ English | [简体中文](README.md)
 
 ## Quick start
 
+
+### Docker Compose
+
+```cmd
+copy .env.example C:\DSH\.env
+mkdir C:\DSH\.dsh C:\DSH\workspace
+docker compose build --no-cache
+```
+
+Compose builds the image from the current repository and allows local access only by default.
+
 ### Docker
 
-```sh
-docker run -d --name dsh-container --restart unless-stopped -p 127.0.0.1:3080:3080 -e "DSH_CONTAINER_TRUSTED_HOSTS=localhost,127.0.0.1" ghcr.io/omdsh-dev/dsh-container:latest
+```cmd
+docker run -d `
+  --name dsh-container `
+  --restart unless-stopped `
+  --init `
+  --read-only `
+  --cap-drop ALL `
+  --security-opt no-new-privileges:true `
+  --stop-timeout 20 `
+  -p 0.0.0.0:3080:3080 `
+  --env-file "C:\DSH\.env" `
+  --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 `
+  -v "C:\DSH\workspace:/home/node" `
+  -v "C:\DSH\.dsh:/home/node/.dsh" `
+  dsh-container:latest
 ```
 
 Open <http://localhost:3080> after the health check passes. This command is for a disposable trial: settings and workspace data are lost when the container is removed.
 
 For LAN or reverse-proxy access, add `-e "DSH_CONTAINER_KEY=your-private-key"` to enable single-administrator authentication first. See the [guide](docs/guide.en.md) for key validation, cookie behavior, the advertised public URL, and reverse-proxy requirements.
-
-### Docker Compose
-
-```sh
-cp .env.example .env
-mkdir -p .dsh workspace
-sudo chown -R 1000:1000 .dsh workspace
-docker compose up -d --build
-```
-
-Compose builds the image from the current repository and allows local access only by default.
 
 ## Documentation
 
