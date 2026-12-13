@@ -185,6 +185,3 @@ The Web UI adds a read-only **DSH Container** settings page showing the DSH vers
 - The shared administrator key provides no user identity, role authorization, or Agent isolation, and Agents inside the container can read it.
 - The auth relay holds DSH's own browser session (owner identity); without an administrator key, any client that reaches the published port is that identity (a `Host: localhost` request passes the trusted-host check). Set `DSH_CONTAINER_KEY` for LAN, reverse-proxy, or any non-local access.
 - Neither container hardening nor the shared key replaces HTTPS and network access controls. Do not expose the service directly to the public internet; place remote access behind external HTTPS and access policy.
-
-docker compose up -d dsh
-```
