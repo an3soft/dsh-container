@@ -1,4 +1,4 @@
-English | [简体中文](guide.md)
+English | [Русский](guide.md)
 
 # dsh-container guide
 
@@ -9,13 +9,17 @@ This guide covers persistent deployment, LAN access, configuration, Web UI manag
 
 ## Run with Docker
 
-### Disposable trial
+### Docker Compose
 
-```sh
-docker run -d --name dsh-container --restart unless-stopped -p 127.0.0.1:3080:3080 -e "DSH_CONTAINER_TRUSTED_HOSTS=localhost,127.0.0.1" ghcr.io/omdsh-dev/dsh-container:latest
+The repository's Compose file builds the image locally:
+
+```cmd
+copy .env.example C:\DSH\.env
+mkdir C:\DSH\.dsh C:\DSH\workspace
+docker compose build --no-cache
 ```
 
-Open <http://localhost:3080> after the health check passes. Settings and workspace data live inside the container and are lost when it is removed.
+Compose enables persistent bind mounts, a read-only root filesystem, `no-new-privileges`, all-capability dropping, and the `unless-stopped` restart policy by default.
 
 ### Persistent deployment
 
@@ -54,20 +58,7 @@ sudo chown -R 1000:1000 .dsh workspace
 
 The image runs as UID 1000, so bind-mounted directories must be writable by that user.
 
-## Docker Compose
-
-The repository's Compose file builds the image locally and does not use GHCR:
-
-```sh
-cp .env.example .env
-mkdir -p .dsh workspace
-sudo chown -R 1000:1000 .dsh workspace
-# Edit .env first when the browser uses another hostname or IP.
-docker compose up -d --build
-docker compose ps
-```
-
-Compose enables persistent bind mounts, a read-only root filesystem, `no-new-privileges`, all-capability dropping, and the `unless-stopped` restart policy by default.
+Open <http://localhost:3080> after the health check passes. Settings and workspace data live inside the container and are lost when it is removed.
 
 ## LAN access
 
@@ -195,21 +186,5 @@ The Web UI adds a read-only **DSH Container** settings page showing the DSH vers
 - The auth relay holds DSH's own browser session (owner identity); without an administrator key, any client that reaches the published port is that identity (a `Host: localhost` request passes the trusted-host check). Set `DSH_CONTAINER_KEY` for LAN, reverse-proxy, or any non-local access.
 - Neither container hardening nor the shared key replaces HTTPS and network access controls. Do not expose the service directly to the public internet; place remote access behind external HTTPS and access policy.
 
-## Images and updates
-
-GHCR publishes `latest`, an exact DSH version tag, and a `sha-<commit>` tag for `linux/amd64` and `linux/arm64`.
-
-To update a container that uses named volumes or bind mounts:
-
-```sh
-docker pull ghcr.io/omdsh-dev/dsh-container:latest
-docker rm -f dsh-container
-# Re-run the container with the same persistent options.
-```
-
-Data remains in the external volumes or host directories when the old container is removed. Source builds must bypass the cache to resolve npm `latest` again:
-
-```sh
-docker compose build --no-cache dsh
 docker compose up -d dsh
 ```
