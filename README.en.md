@@ -9,6 +9,7 @@ English | [Русский](README.md)
 - **Optional key authentication:** One shared administrator key can protect every page, static asset, API, and WebSocket outside the login endpoint.
 - **Hardened and persistent:** Runs as non-root; the recommended deployment uses a read-only root filesystem, drops Linux capabilities, and stores configuration and workspace data separately.
 - **Web management:** View effective container settings and request a graceful restart from the Web UI.
+- **.NET 10:** The .NET 10 SDK and runtime are installed in the container.
 
 ![DSH Container settings](docs/settings.png)
 
