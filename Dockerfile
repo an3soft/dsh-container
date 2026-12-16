@@ -7,7 +7,7 @@ FROM ${NODE_IMAGE} AS auth-relay-build
 WORKDIR /build
 
 # Node 26 больше не включает corepack, поэтому pnpm ставится через npm.
-RUN npm install --global --no-fund --no-audit pnpm@11.7.0
+RUN npm install --global --no-fund --no-audit pnpm@11.29.1
 
 COPY docker/auth-relay/package.json docker/auth-relay/pnpm-lock.yaml ./
 
@@ -54,7 +54,7 @@ RUN apt-get update \
         zip \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/bin/fdfind /usr/local/bin/fd \
-    && npm install --global --no-fund --no-audit pnpm@11.7.0
+    && npm install --global --no-fund --no-audit pnpm@11.29.1
 
 # DSH is resolved at build time. `latest` is re-resolved only when this layer
 # is rebuilt without cache; use an exact version in .env for a stable image.
@@ -63,10 +63,16 @@ ARG DSH_CONTAINER_DSH_VERSION=latest
 # Пины overrides закрывают известные уязвимости транзитивных зависимостей и при
 # этом укладываются в диапазоны, которые объявляет сам DSH:
 #   @opentelemetry/api 1.9.1 — пакеты @opentelemetry/* требуют версию <1.10.0;
-#   @modelcontextprotocol/client 2.3.0 — минимальная версия без GHSA-6prh-2h8m-c8cw;
-#   fflate 0.8.3 — минимальная версия без GHSA-px8p-9vwx-vf98;
-#   undici 8.12.4 — точная версия, которую объявляют пакеты DSH 0.3.0-rc.*;
-#   zod 4.6.6 — минимальная версия без GHSA-mrhx-c7xc-m3w5, DSH ставит ровно её.
+#   @modelcontextprotocol/client 2.3.0 — минимальная версия без GHSA-6prh-2h8m-c8cw,
+#     сам DSH объявляет уязвимую 2.2.0;
+#   fflate 0.8.3 — минимальная версия без GHSA-px8p-9vwx-vf98; без пина в дереве
+#     остаются две копии: 0.8.2 у libreoffice-kit и 0.8.4 у session-log-export;
+#   zod 4.6.6 — минимальная версия без GHSA-mrhx-c7xc-m3w5; без пина MCP-пакеты
+#     тянут 4.6.7 и в дереве оказываются две копии zod.
+# undici намеренно не пинится: DSH 0.3.0-rc.* уже требует ровно 8.12.4, а жёсткий
+# пин при следующем обновлении DSH занизил бы версию.
+# При обновлении DSH эти пины нужно пересматривать: любой из них может устареть
+# или начать занижать версию, которую уже требует сам DSH.
 # React и react-dom нужны на верхнем уровне, потому что браузерная половина
 # плагина dsh-container подключает их через require("react"). Версия обязана
 # совпадать с той, на которой собран клиент DSH 0.3.0-rc.*, — 19.3.1.
@@ -74,7 +80,7 @@ RUN mkdir -p /opt/dsh \
     && cd /opt/dsh \
     && pnpm init --bare --no-init-package-manager \
     && pnpm config set node-linker hoisted --location=project \
-    && printf 'overrides:\n  "@opentelemetry/api": "1.9.1"\n  "@modelcontextprotocol/client": "2.3.0"\n  "fflate": "0.8.3"\n  "undici": "8.12.4"\n  "zod": "4.6.6"\n' >> pnpm-workspace.yaml \
+    && printf 'overrides:\n  "@opentelemetry/api": "1.9.1"\n  "@modelcontextprotocol/client": "2.3.0"\n  "fflate": "0.8.3"\n  "zod": "4.6.6"\n' >> pnpm-workspace.yaml \
     && dsh_resolved_version="$(pnpm view "@deepseek-ai/dsh@${DSH_CONTAINER_DSH_VERSION}" version --json \
         | jq -er 'if type == "string" then . else error("expected one resolved DSH version") end')" \
     && pnpm add --save-exact \
