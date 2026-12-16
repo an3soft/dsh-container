@@ -65,10 +65,15 @@ ARG DSH_CONTAINER_DSH_VERSION=latest
 #   @opentelemetry/api 1.9.1 — пакеты @opentelemetry/* требуют версию <1.10.0;
 #   @modelcontextprotocol/client 2.3.0 — минимальная версия без GHSA-6prh-2h8m-c8cw,
 #     сам DSH объявляет уязвимую 2.2.0;
+#   @modelcontextprotocol/server 2.3.0 — минимальная версия без GHSA-jm63-cq47-j5jp,
+#     GHSA-46jr-4wx8-v453 и GHSA-rvq5-wwqv-78pq, DSH объявляет 2.2.0 в dsh-cua-mcp;
 #   fflate 0.8.3 — минимальная версия без GHSA-px8p-9vwx-vf98; без пина в дереве
 #     остаются две копии: 0.8.2 у libreoffice-kit и 0.8.4 у session-log-export;
 #   zod 4.6.6 — минимальная версия без GHSA-mrhx-c7xc-m3w5; без пина MCP-пакеты
 #     тянут 4.6.7 и в дереве оказываются две копии zod.
+# Побочный эффект: client и server 2.3.0 требуют @modelcontextprotocol/core ровно
+# 2.3.0, а DSH — ровно 2.2.0, поэтому в дереве лежат две копии core. Пин на core
+# убрал бы дублирование, но отклонил бы mcp-пакеты DSH от объявленной ими версии.
 # undici намеренно не пинится: DSH 0.3.0-rc.* уже требует ровно 8.12.4, а жёсткий
 # пин при следующем обновлении DSH занизил бы версию.
 # При обновлении DSH эти пины нужно пересматривать: любой из них может устареть
@@ -80,7 +85,7 @@ RUN mkdir -p /opt/dsh \
     && cd /opt/dsh \
     && pnpm init --bare --no-init-package-manager \
     && pnpm config set node-linker hoisted --location=project \
-    && printf 'overrides:\n  "@opentelemetry/api": "1.9.1"\n  "@modelcontextprotocol/client": "2.3.0"\n  "fflate": "0.8.3"\n  "zod": "4.6.6"\n' >> pnpm-workspace.yaml \
+    && printf 'overrides:\n  "@opentelemetry/api": "1.9.1"\n  "@modelcontextprotocol/client": "2.3.0"\n  "@modelcontextprotocol/server": "2.3.0"\n  "fflate": "0.8.3"\n  "zod": "4.6.6"\n' >> pnpm-workspace.yaml \
     && dsh_resolved_version="$(pnpm view "@deepseek-ai/dsh@${DSH_CONTAINER_DSH_VERSION}" version --json \
         | jq -er 'if type == "string" then . else error("expected one resolved DSH version") end')" \
     && pnpm add --save-exact \
