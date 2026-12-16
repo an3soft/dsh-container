@@ -52,9 +52,13 @@ if (
 // shape rather than one particular formatting of it.
 const moduleLoaderPattern = /window\.__ModuleLoader__\.load\(\{\s*id:\s*["'`]@deepseek-ai\/dsh-client-ui-settings-models["'`]\s*,\s*factory:\s*(?:\(\s*require\s*\)|require)\s*=>/gu;
 const settingsSectionPattern = /ctx\.slots\.inject\(\s*["'`]settings\.section["'`]\s*,\s*\(\s*\)\s*=>\s*ctx\.slots\.register\(\{\s*name:\s*["'`]settings\.section["'`]\s*,\s*id:\s*["'`]models["'`]/gu;
-// The container plugin's host half owns one web route and asks Connection to
-// admit each request; assert both services expose the entry points it calls.
-const admissionPattern = /requestRejection\s*\(\s*request\s*\)\s*\{/gu;
+// Host-половина плагина контейнера владеет одним web-маршрутом и полагается на
+// то, что маршрут авторизует сам Host: Connection по-прежнему проверяет каждый
+// маршрут через событие `webserver/authorize`, а WebServer по умолчанию требует
+// живой Peer. Обе проверки ниже валят сборку при рефакторинге DSH, вместо того
+// чтобы выпустить незащищённый маршрут.
+const authorizeListenerPattern = /ctx\.on\(\s*["'`]webserver\/authorize["'`]/gu;
+const routeAuthPattern = /auth\s*\?\?\s*["'`]required["'`]/gu;
 const webRoutePattern = /register\s*\(\s*route\s*\)\s*\{/gu;
 const settingsExtensionSource = await readFile(settingsModelsClient, "utf8");
 const connectionExtensionSource = await readFile(connectionServer, "utf8");
@@ -72,8 +76,13 @@ requireUniqueMatch(
 );
 requireUniqueMatch(
   connectionExtensionSource,
-  admissionPattern,
-  "DSH Connection 请求放行接口已变化，需要复核容器 RPC channel",
+  authorizeListenerPattern,
+  "DSH Connection больше не перехватывает webserver/authorize — проверьте RPC-канал контейнера",
+);
+requireUniqueMatch(
+  webServerSource,
+  routeAuthPattern,
+  "Изменилось значение auth по умолчанию для маршрутов DSH Web — проверьте RPC-канал контейнера",
 );
 requireUniqueMatch(
   webServerSource,
@@ -97,8 +106,8 @@ if (dshManifest.dependencies[pluginManifest.name] !== pluginManifest.version) {
 
 const containerPluginRow = `    - id: dsh-container
       name: 'dsh-container-plugin'`;
-const webProfileAnchor = `    - id: ui-settings-plugins
-      name: '@deepseek-ai/dsh-client-ui-settings-plugins'`;
+const webProfileAnchor = `    - id: ui-plugin-manager
+      name: '@deepseek-ai/dsh-client-ui-plugin-manager'`;
 let webProfileSource = await readFile(webAppPatch, "utf8");
 const containerPluginRowCount = webProfileSource.split(containerPluginRow).length - 1;
 if (containerPluginRowCount === 0) {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import z from "@deepseek-ai/schemastery";
 
 export const name = "dsh-container";
-export const inject = ["connection", "webServer"];
+export const inject = ["webServer"];
 export const Config = z.object({});
 
 const RPC_CHANNEL = "/dsh-container";
@@ -147,14 +147,9 @@ export function apply(ctx) {
   };
 
   const channel = async (request, response) => {
-    // Same fence and browser-session gate the Host applies to its own /api
-    // route; DSH 0.2 no longer exposes a per-channel registration hook, so the
-    // plugin owns the route and asks Connection to admit the request.
-    const rejection = ctx.connection.requestRejection(request);
-    if (rejection !== undefined) {
-      writeText(response, rejection, rejection === 401 ? "unauthorized" : "forbidden");
-      return;
-    }
+    // Барьер доверия и проверку браузерной сессии Host применяет к маршруту
+    // сам: с DSH 0.3 у зарегистрированного маршрута политика auth по умолчанию
+    // равна "required", поэтому отдельная проверка внутри плагина не нужна.
 
     const url = new URL(request.url ?? "/", "http://dsh-container.invalid");
     const endpoint = endpointOf(url.pathname);
