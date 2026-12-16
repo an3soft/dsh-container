@@ -150,7 +150,7 @@ async function fixture(t, { key: keyOption = "test-only-key", respond, session: 
   return { invalidations, key, logs, relay, relayPort, seen, upstream };
 }
 
-test("匿名导航重定向，而 API、静态资源和 WebSocket 返回带标记的 401", async (t) => {
+test("Анонимная навигация перенаправляется, а API, статические ресурсы и WebSocket получают 401 с маркером", async (t) => {
   const { relayPort } = await fixture(t);
   const navigation = await request(relayPort, { headers: { accept: "text/html" }, path: "/settings?tab=x" });
   assert.equal(navigation.status, 303);
@@ -167,7 +167,7 @@ test("匿名导航重定向，而 API、静态资源和 WebSocket 返回带标�
   assert.match(upgrade, new RegExp(`${AUTH_REQUIRED_HEADER}: required`, "u"));
 });
 
-test("不可信 Host 和跨站请求在有效 Cookie 前仍返回 403", async (t) => {
+test("Недоверенный Host и кросс-сайтовые запросы получают 403 даже при валидном Cookie", async (t) => {
   const { key, relayPort } = await fixture(t);
   const cookie = `dsh_container_session=${issueSessionToken(key)}`;
   const badHost = await request(relayPort, { headers: { host: "untrusted.invalid", cookie } });
@@ -180,7 +180,7 @@ test("不可信 Host 和跨站请求在有效 Cookie 前仍返回 403", async (t
   assert.match(upgrade, /^HTTP\/1\.1 403 Forbidden/mu);
 });
 
-test("登录按实际 TCP 对端限流，成功后签发 Cookie、回跳并重置限流", async (t) => {
+test("Вход ограничивается по фактическому TCP-пиру; успех выдаёт Cookie, возвращает на страницу и сбрасывает лимит", async (t) => {
   const { relayPort } = await fixture(t);
   const page = await request(relayPort, {
     path: `${LOGIN_PATH}?lang=zh&next=%2Fsettings`,
@@ -229,7 +229,7 @@ test("登录按实际 TCP 对端限流，成功后签发 Cookie、回跳并重�
   assert.equal(failedAfterReset.status, 401);
 });
 
-test("认证 HTTP 保留 Host/Origin、完整转发请求体，并替换为 relay 换取的 DSH Cookie", async (t) => {
+test("Аутентифицированный HTTP сохраняет Host/Origin, полностью пересылает тело и подменяет Cookie на полученный relay-ом DSH Cookie", async (t) => {
   const { key, relayPort, seen } = await fixture(t);
   const payload = "deterministic upload body";
   const response = await request(relayPort, {
@@ -255,7 +255,7 @@ test("认证 HTTP 保留 Host/Origin、完整转发请求体，并替换为 rela
   });
 });
 
-test("认证 WebSocket 透传 Upgrade 并携带 relay 换取的 DSH Cookie", async (t) => {
+test("Аутентифицированный WebSocket передаёт Upgrade и несёт полученный relay-ом DSH Cookie", async (t) => {
   const { key, relayPort, seen } = await fixture(t);
   const header = await websocketHandshake(
     relayPort,
@@ -270,7 +270,7 @@ test("认证 WebSocket 透传 Upgrade 并携带 relay 换取的 DSH Cookie", asy
   });
 });
 
-test("未启用管理员密钥时仍转发并注入 DSH 会话 Cookie", async (t) => {
+test("Без администраторского ключа запросы всё равно пересылаются, а DSH Cookie сессии внедряется", async (t) => {
   const { relayPort, seen } = await fixture(t, { key: null });
   const response = await request(relayPort, {
     path: "/api/agentPresets/list",
@@ -288,7 +288,7 @@ test("未启用管理员密钥时仍转发并注入 DSH 会话 Cookie", async (t
   assert.equal(untrusted.status, 403);
 });
 
-test("DSH 会话不可用时返回 503 并提示重试", async (t) => {
+test("При недоступной сессии DSH возвращается 503 с предложением повторить", async (t) => {
   const { key, relayPort } = await fixture(t, { session: { fail: true } });
   const cookie = `dsh_container_session=${issueSessionToken(key)}`;
   const response = await request(relayPort, { headers: { cookie } });
@@ -298,7 +298,7 @@ test("DSH 会话不可用时返回 503 并提示重试", async (t) => {
   assert.match(upgrade, /^HTTP\/1\.1 503 Service Unavailable/mu);
 });
 
-test("上游 401 使该 authority 的 DSH 会话缓存失效", async (t) => {
+test("Ответ 401 от вышестоящего узла сбрасывает кеш сессии DSH для этого authority", async (t) => {
   const { invalidations, key, relayPort } = await fixture(t, {
     respond: (_request, response) => {
       response.writeHead(401);
@@ -312,7 +312,7 @@ test("上游 401 使该 authority 的 DSH 会话缓存失效", async (t) => {
   assert.deepEqual(invalidations, ["dsh.example"]);
 });
 
-test("退出只清除当前 Cookie，旧令牌仍可重放直至轮换密钥", async (t) => {
+test("Выход очищает только текущий Cookie; старый токен воспроизводится до ротации ключа", async (t) => {
   const { key, relayPort } = await fixture(t);
   const token = issueSessionToken(key);
   const logout = await request(relayPort, {
@@ -329,7 +329,7 @@ test("退出只清除当前 Cookie，旧令牌仍可重放直至轮换密钥", a
   assert.equal(replay.status, 200);
 });
 
-test("上游失败返回 502，日志不包含密钥、Cookie 或请求头", async (t) => {
+test("Сбой вышестоящего узла даёт 502, а лог не содержит ключ, Cookie и заголовки", async (t) => {
   const fixtureValue = await fixture(t);
   const { key, logs, relayPort, upstream } = fixtureValue;
   await close(upstream);

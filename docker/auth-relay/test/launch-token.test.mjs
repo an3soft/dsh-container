@@ -8,12 +8,12 @@ import { parseLaunchToken, waitForLaunchToken } from "../launch-token.mjs";
 
 const TOKEN = randomBytes(32).toString("base64url");
 
-test("从 dsh web 启动行读取 launch token", () => {
+test("Чтение launch token из строки запуска dsh web", () => {
   assert.equal(parseLaunchToken(`dsh web: http://127.0.0.1:3081/?token=${TOKEN}\n`), TOKEN);
   assert.equal(parseLaunchToken(`prefix\ndsh web: http://127.0.0.1:1/?token=${TOKEN}\n`), TOKEN);
 });
 
-test("忽略无关、重复与畸形行，并以最后一条为准", () => {
+test("Посторонние, повторные и битые строки игнорируются, побеждает последняя", () => {
   const later = randomBytes(32).toString("base64url");
   assert.equal(parseLaunchToken("dsh web: opening the default browser\n"), undefined);
   assert.equal(parseLaunchToken(`dsh web: http://127.0.0.1:1/?token=${TOKEN}&token=${TOKEN}\n`), undefined);
@@ -25,7 +25,7 @@ test("忽略无关、重复与畸形行，并以最后一条为准", () => {
   );
 });
 
-test("等待启动日志出现", async (t) => {
+test("Ожидание появления строки запуска в логе", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "dsh-container-launch-"));
   t.after(async () => { await rm(directory, { recursive: true, force: true }); });
   const file = join(directory, "dsh-web.log");
@@ -35,7 +35,7 @@ test("等待启动日志出现", async (t) => {
   assert.equal(await pending, TOKEN);
 });
 
-test("超时后抛出错误", async (t) => {
+test("По истечении таймаута выбрасывается ошибка", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "dsh-container-launch-"));
   t.after(async () => { await rm(directory, { recursive: true, force: true }); });
   await assert.rejects(

@@ -3,7 +3,7 @@ import path from "node:path";
 
 const moduleRoot = process.argv[2];
 if (!moduleRoot) {
-  throw new Error("缺少模块目录参数");
+  throw new Error("Не указан путь к каталогу модулей");
 }
 
 const dshRoot = path.join(moduleRoot, "@deepseek-ai", "dsh");
@@ -35,14 +35,14 @@ function requireUniqueMatch(source, pattern, message) {
 
 const dshManifest = JSON.parse(await readFile(dshManifestPath, "utf8"));
 if (typeof dshManifest.version !== "string" || dshManifest.version.length === 0) {
-  throw new Error("无法读取实际安装的 DSH 版本");
+  throw new Error("Не удалось прочитать установленную версию DSH");
 }
 if (
   dshManifest.dependencies === null
   || typeof dshManifest.dependencies !== "object"
   || Array.isArray(dshManifest.dependencies)
 ) {
-  throw new Error("DSH 安装清单 dependencies 已变化，需要复核插件注入");
+  throw new Error("Манифест установки DSH изменил dependencies — проверьте внедрение плагина");
 }
 
 // The container plugin's browser half loads through the same module loader and
@@ -67,12 +67,12 @@ const webServerSource = await readFile(webServerPackage, "utf8");
 requireUniqueMatch(
   settingsExtensionSource,
   moduleLoaderPattern,
-  "DSH 浏览器模块加载器已变化，需要复核容器插件入口",
+  "Изменился загрузчик браузерных модулей DSH — проверьте точку входа плагина контейнера",
 );
 requireUniqueMatch(
   settingsExtensionSource,
   settingsSectionPattern,
-  "DSH 设置 section 扩展点已变化，需要复核容器设置页注册",
+  "Изменилась точка расширения settings.section в DSH — проверьте регистрацию страницы настроек контейнера",
 );
 requireUniqueMatch(
   connectionExtensionSource,
@@ -87,7 +87,7 @@ requireUniqueMatch(
 requireUniqueMatch(
   webServerSource,
   webRoutePattern,
-  "DSH Web 路由注册接口已变化，需要复核容器 RPC channel",
+  "Изменился интерфейс регистрации маршрутов DSH Web — проверьте RPC-канал контейнера",
 );
 
 await cp(containerPluginSource, containerPluginTarget, {
@@ -112,7 +112,7 @@ let webProfileSource = await readFile(webAppPatch, "utf8");
 const containerPluginRowCount = webProfileSource.split(containerPluginRow).length - 1;
 if (containerPluginRowCount === 0) {
   if (webProfileSource.split(webProfileAnchor).length !== 2) {
-    throw new Error("DSH Web 插件清单已变化，需要复核容器插件注入");
+    throw new Error("Изменился список плагинов DSH Web — проверьте внедрение плагина контейнера");
   }
   webProfileSource = webProfileSource.replace(
     webProfileAnchor,
@@ -120,7 +120,7 @@ if (containerPluginRowCount === 0) {
   );
   await writeFile(webAppPatch, webProfileSource);
 } else if (containerPluginRowCount !== 1) {
-  throw new Error("DSH Web 插件清单包含重复的容器插件，需要复核插件注入");
+  throw new Error("Список плагинов DSH Web содержит повторяющуюся запись контейнера — проверьте внедрение плагина");
 }
 
 const moduleTag = '    <script type="module"';
@@ -129,7 +129,7 @@ let html = await readFile(frontendIndex, "utf8");
 
 if (!html.includes(authBootstrapTag)) {
   if (!html.includes(moduleTag)) {
-    throw new Error("无法定位 DSH 前端模块入口");
+    throw new Error("Не удалось найти точку входа модулей фронтенда DSH");
   }
   html = html.replace(moduleTag, `${authBootstrapTag}${moduleTag}`);
   await writeFile(frontendIndex, html);

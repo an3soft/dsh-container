@@ -61,7 +61,7 @@ async function fixture(t, { handler } = {}) {
   return { directory, exchanges, upstreamPort };
 }
 
-test("只保留 DSH 的浏览器会话 Cookie 并记录其截止时间", () => {
+test("Сохраняется только браузерный Cookie сессии DSH, и запоминается его срок", () => {
   const now = 1_000_000;
   const parsed = parseDshSessionCookie([
     "theme=dark; Path=/",
@@ -77,7 +77,7 @@ test("只保留 DSH 的浏览器会话 Cookie 并记录其截止时间", () => {
   );
 });
 
-test("按 authority 换取一次 DSH 会话 Cookie 并保持缓存", async (t) => {
+test("DSH Cookie сессии обменивается по authority один раз и кешируется", async (t) => {
   const { directory, exchanges, upstreamPort } = await fixture(t);
   const log = join(directory, "startup.log");
   await writeFile(log, startupLog(`dsh web: http://127.0.0.1:1/?token=${TOKEN}`));
@@ -94,7 +94,7 @@ test("按 authority 换取一次 DSH 会话 Cookie 并保持缓存", async (t) =
   assert.equal(exchanges.length, 2);
 });
 
-test("invalidate 后重新换取", async (t) => {
+test("После invalidate Cookie обменивается заново", async (t) => {
   const { directory, exchanges, upstreamPort } = await fixture(t);
   const log = join(directory, "startup.log");
   await writeFile(log, startupLog(`dsh web: http://127.0.0.1:1/?token=${TOKEN}`));
@@ -106,7 +106,7 @@ test("invalidate 后重新换取", async (t) => {
   assert.equal(exchanges.length, 2);
 });
 
-test("换取失败或缺少启动行时抛出错误", async (t) => {
+test("При неудачном обмене или отсутствии строки запуска выбрасывается ошибка", async (t) => {
   const rejecting = await fixture(t, {
     handler: (_request, response) => {
       response.writeHead(303, { location: "./" });
@@ -131,7 +131,7 @@ test("换取失败或缺少启动行时抛出错误", async (t) => {
   );
 });
 
-test("等待启动行出现后再完成握手", async (t) => {
+test("Рукопожатие завершается только после появления строки запуска", async (t) => {
   const { directory, upstreamPort } = await fixture(t);
   const log = join(directory, "startup.log");
   await writeFile(log, startupLog("starting"));
@@ -142,7 +142,7 @@ test("等待启动行出现后再完成握手", async (t) => {
   assert.match(await pending, /^dsh-auth-/u);
 });
 
-test("ready 在启动行出现前保持等待", async (t) => {
+test("ready ждёт до появления строки запуска", async (t) => {
   const { directory, upstreamPort } = await fixture(t);
   const log = join(directory, "startup.log");
   await writeFile(log, startupLog("starting"));

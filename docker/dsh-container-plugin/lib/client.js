@@ -325,7 +325,7 @@ window.__ModuleLoader__.load({
                 return;
               }
             } catch {
-              // 退出和启动期间的网络错误属于预期状态，继续轮询。
+              // Сетевые ошибки во время выхода и запуска ожидаемы — продолжаем опрос.
             }
             await delay(POLL_INTERVAL_MS);
           }

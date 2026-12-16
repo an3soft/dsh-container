@@ -13,7 +13,7 @@
     try {
       window.sessionStorage.setItem("dsh-container-auth-return", returnPath);
     } catch {
-      // 禁用会话存储不会影响 URL 中的安全相对路径回跳。
+      // Отключённое хранилище сессии не мешает безопасному относительному возврату через URL.
     }
     const query = new URLSearchParams({ next: returnPath });
     window.location.replace(`${loginPath}?${query}`);

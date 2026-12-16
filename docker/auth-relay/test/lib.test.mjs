@@ -24,7 +24,7 @@ import {
   withoutSessionCookie,
 } from "../lib.mjs";
 
-test("密钥配置区分未定义，并拒绝空白、控制字符和超长 UTF-8 值", () => {
+test("Ключ различает отсутствие значения и отвергает пустые, управляющие и слишком длинные UTF-8 значения", () => {
   assert.deepEqual(readAuthenticationKey({}), { enabled: false });
   assert.deepEqual(readAuthenticationKey({ DSH_CONTAINER_KEY: "configured-key" }), {
     enabled: true,
@@ -36,7 +36,7 @@ test("密钥配置区分未定义，并拒绝空白、控制字符和超长 UTF-
   assert.throws(() => readAuthenticationKey({ DSH_CONTAINER_KEY: "界".repeat(1366) }), /DSH_CONTAINER_KEY/u);
 });
 
-test("端口与 trusted-host 配置使用与 DSH 相同的规范化规则", () => {
+test("Порт и trusted-host нормализуются по тем же правилам, что и в DSH", () => {
   assert.equal(parsePort("3080", "PORT"), 3080);
   assert.throws(() => parsePort("not-a-port", "PORT"), /PORT/u);
   assert.deepEqual(parseTrustedHosts(" localhost, 192.168.1.10,dsh.example:8443 "), [
@@ -48,13 +48,13 @@ test("端口与 trusted-host 配置使用与 DSH 相同的规范化规则", () =
   assert.throws(() => assertTrustedAuthority("dsh.example/route"), /invalid trusted host/u);
 });
 
-test("密钥比较保留原始字符串语义", () => {
+test("Сравнение ключей сохраняет семантику исходных строк", () => {
   const verifier = createKeyVerifier(" secret ", Buffer.alloc(32, 7));
   assert.equal(verifier(" secret "), true);
   assert.equal(verifier("secret"), false);
 });
 
-test("会话令牌验证正确值、密钥轮换失效和篡改或格式非法输入", () => {
+test("Токен сессии принимает верное значение и отвергает ротацию ключа, подделку и неверный формат", () => {
   const token = issueSessionToken("alpha", Buffer.alloc(32, 1));
   assert.equal(verifySessionToken("alpha", token), true);
   assert.equal(verifySessionToken("beta", token), false);
@@ -63,7 +63,7 @@ test("会话令牌验证正确值、密钥轮换失效和篡改或格式非法�
   assert.equal(verifySessionToken("alpha", "not-a-token"), false);
 });
 
-test("会话 Cookie 持久、具备安全属性，并按代理协议设置 Secure", () => {
+test("Cookie сессии долговечен, имеет защитные атрибуты и Secure по протоколу прокси", () => {
   const plain = parseSetCookie(sessionCookieHeader("token", false));
   assert.equal(plain.name, "dsh_container_session");
   assert.equal(plain.value, "token");
@@ -82,7 +82,7 @@ test("会话 Cookie 持久、具备安全属性，并按代理协议设置 Secur
   assert.equal(cleared.maxAge, 0);
 });
 
-test("认证 Cookie 可读取并会在转发前精确移除", () => {
+test("Cookie аутентификации читается и точно удаляется перед пересылкой", () => {
   const header = "theme=dark; dsh_container_session=secret-token; other=value";
   assert.equal(sessionFromCookieHeader(header), "secret-token");
   assert.equal(withoutSessionCookie(header), "theme=dark; other=value");
@@ -90,7 +90,7 @@ test("认证 Cookie 可读取并会在转发前精确移除", () => {
   assert.equal(withoutSessionCookie(undefined), undefined);
 });
 
-test("Host、Origin 和 Fetch Metadata 校验先于认证", () => {
+test("Проверка Host, Origin и Fetch Metadata выполняется до аутентификации", () => {
   const trusted = ["dsh.example", "192.168.1.3:3080"];
   assert.equal(isTrustedRequest({ host: "localhost:3080" }, trusted), true);
   assert.equal(isTrustedRequest({ host: "127.99.1.2:3080" }, trusted), true);
@@ -104,7 +104,7 @@ test("Host、Origin 和 Fetch Metadata 校验先于认证", () => {
   assert.equal(isTrustedRequest({}, trusted), false);
 });
 
-test("Secure 检测读取 Forwarded 或 X-Forwarded-Proto 的首个值", () => {
+test("Определение Secure читает первое значение Forwarded или X-Forwarded-Proto", () => {
   assert.equal(isSecureRequest({ forwarded: "for=192.0.2.1; proto=https; host=dsh.example" }), true);
   assert.equal(isSecureRequest({ forwarded: "proto=http", "x-forwarded-proto": "https" }), false);
   assert.equal(isSecureRequest({ "x-forwarded-proto": "https, http" }), true);
@@ -112,14 +112,14 @@ test("Secure 检测读取 Forwarded 或 X-Forwarded-Proto 的首个值", () => {
   assert.equal(isSecureRequest({}), false);
 });
 
-test("回跳只接受同站相对路径并避免认证页面循环", () => {
+test("Возврат принимает только относительные пути того же сайта и не зацикливает страницу входа", () => {
   assert.equal(safeReturnPath("/settings?tab=container#security"), "/settings?tab=container#security");
   for (const value of [undefined, "", "https://evil.example/", "//evil.example/", "/\\evil", LOGIN_PATH, `${LOGIN_PATH}?x=1`, "/bad\npath"]) {
     assert.equal(safeReturnPath(value), "/");
   }
 });
 
-test("仅顶层 HTML 导航重定向，API、资源和非 GET 请求保持 401", () => {
+test("Перенаправляется только навигация верхнего уровня; API, ресурсы и не-GET запросы остаются 401", () => {
   assert.equal(isTopLevelHtmlNavigation({ method: "GET", headers: { accept: "text/html" } }, "/settings"), true);
   assert.equal(isTopLevelHtmlNavigation({ method: "GET", headers: { "sec-fetch-mode": "navigate" } }, "/"), true);
   assert.equal(isTopLevelHtmlNavigation({ method: "GET", headers: { accept: "text/html" } }, "/api/export"), false);
@@ -127,7 +127,7 @@ test("仅顶层 HTML 导航重定向，API、资源和非 GET 请求保持 401",
   assert.equal(isTopLevelHtmlNavigation({ method: "POST", headers: { accept: "text/html" } }, "/"), false);
 });
 
-test("登录限流允许突发五次失败、每分钟恢复一次、成功重置并限制记录数", () => {
+test("Ограничитель входа допускает пять неудач подряд, восстанавливает одну в минуту, сбрасывается при успехе и хранит не больше лимита записей", () => {
   const limiter = new LoginLimiter({
     refillMilliseconds: 60_000,
     idleMilliseconds: 120_000,
@@ -148,7 +148,7 @@ test("登录限流允许突发五次失败、每分钟恢复一次、成功重�
   assert.equal(limiter.size, 1);
 });
 
-test("登录页不会原样注入外部 next 与 favicon 输入", () => {
+test("Страница входа не вставляет внешние next и favicon без экранирования", () => {
   const page = renderLoginPage({
     headers: {},
     next: '/settings?value="><script id="next-probe"></script>',
@@ -158,7 +158,7 @@ test("登录页不会原样注入外部 next 与 favicon 输入", () => {
   assert.doesNotMatch(page, /<script id="favicon-probe">/u);
 });
 
-test("代理错误日志只包含合法错误码且不泄露异常详情", () => {
+test("Лог ошибок прокси содержит только допустимые коды и не раскрывает детали исключения", () => {
   const error = Object.assign(new Error("secret-key Cookie: dsh_container_session=token"), { code: "ECONNREFUSED" });
   const recognized = sanitizedProxyError(error);
   assert.match(recognized, /ECONNREFUSED/u);
