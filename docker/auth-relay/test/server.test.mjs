@@ -183,7 +183,7 @@ test("Недоверенный Host и кросс-сайтовые запрос�
 test("Вход ограничивается по фактическому TCP-пиру; успех выдаёт Cookie, возвращает на страницу и сбрасывает лимит", async (t) => {
   const { relayPort } = await fixture(t);
   const page = await request(relayPort, {
-    path: `${LOGIN_PATH}?lang=zh&next=%2Fsettings`,
+    path: `${LOGIN_PATH}?lang=ru&next=%2Fsettings`,
   });
   assert.equal(page.status, 200);
   assert.match(page.headers["content-security-policy"], /default-src 'none'/u);

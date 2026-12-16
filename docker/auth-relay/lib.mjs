@@ -276,7 +276,7 @@ export function safeReturnPath(value) {
 }
 
 function preferredLanguage(headers, requested) {
-  if (requested === "zh" || requested === "en") return requested;
+  if (requested === "ru" || requested === "en") return requested;
   const preferences = (headerValue(headers, "accept-language") ?? "")
     .split(",")
     .map((entry, index) => {
@@ -290,7 +290,7 @@ function preferredLanguage(headers, requested) {
     .filter(({ quality }) => quality > 0)
     .sort((left, right) => right.quality - left.quality || left.index - right.index);
   for (const { tag } of preferences) {
-    if (tag === "zh" || tag.startsWith("zh-")) return "zh";
+    if (tag === "ru" || tag.startsWith("ru-")) return "ru";
     if (tag === "en" || tag.startsWith("en-")) return "en";
   }
   return "en";
@@ -313,15 +313,15 @@ export function renderLoginPage({
   faviconDataUrl,
 }) {
   const language = preferredLanguage(headers, requestedLanguage);
-  const zh = language === "zh";
-  const copy = zh ? {
-    title: "管理员登录",
-    subtitle: "输入此容器的管理员密钥",
-    key: "管理员密钥",
-    placeholder: "输入密钥",
-    submit: "登录",
-    invalid: "密钥不正确，请重试。",
-    limited: `尝试次数过多，请在 ${retryAfterSeconds} 秒后重试。`,
+  const ru = language === "ru";
+  const copy = ru ? {
+    title: "Вход администратора",
+    subtitle: "Введите ключ администратора для этого контейнера",
+    key: "Ключ администратора",
+    placeholder: "Введите ключ",
+    submit: "Войти",
+    invalid: "Неверный ключ. Попробуйте снова.",
+    limited: `Слишком много попыток. Повторите через ${retryAfterSeconds} с.`,
     language: "English",
   } : {
     title: "Administrator sign in",
@@ -331,9 +331,9 @@ export function renderLoginPage({
     submit: "Sign in",
     invalid: "The key is incorrect. Try again.",
     limited: `Too many attempts. Try again in ${retryAfterSeconds} seconds.`,
-    language: "简体中文",
+    language: "Русский",
   };
-  const targetLanguage = zh ? "en" : "zh";
+  const targetLanguage = ru ? "en" : "ru";
   const safeNext = safeReturnPath(next);
   const query = new URLSearchParams({ lang: targetLanguage, next: safeNext });
   const errorText = error === "limited" ? copy.limited : error === "invalid" ? copy.invalid : undefined;
