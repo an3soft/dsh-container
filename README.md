@@ -20,43 +20,81 @@
 
 ## Быстрый старт
 
+Все команды ниже выполняются в терминале Linux или WSL 2 (Ubuntu), а не в PowerShell/CMD. В примерах проект расположен в `~/dsh-container`, а данные — в `~/dsh`.
 
 ### Docker Compose
 
-```cmd
-copy .env.example C:\DSH\.env
-mkdir C:\DSH\.dsh C:\DSH\workspace
-docker compose build --no-cache
+```bash
+cd ~/dsh-container
+mkdir -p ~/dsh/workspace ~/dsh/dsh-home
+[ -f ~/dsh/.env ] || cp .env.example ~/dsh/.env
+chmod 600 ~/dsh/.env
+sudo chown -R 1000:1000 ~/dsh
+docker compose --env-file ~/dsh/.env build --no-cache
+docker compose --env-file ~/dsh/.env up -d
 ```
 
-Команда `docker compose` собирает образ из текущего репозитория; по умолчанию доступ возможен только с локальной машины.
+Команда `docker compose` собирает образ и запускает контейнер из текущего репозитория; по умолчанию доступ возможен только с локальной машины. Файл `~/dsh/.env` можно отредактировать перед запуском. После успешного прохождения проверки работоспособности (health check) откройте <http://localhost:3080>. Каталоги `~/dsh/workspace` и `~/dsh/dsh-home` подключены к `/home/node` и `/home/node/.dsh` и сохраняются при пересоздании и обновлении контейнера.
 
 ### Docker
 
-```cmd
-docker run -d `
---name dsh-container `
---restart unless-stopped `
---init `
---read-only `
---cap-drop ALL `
---security-opt no-new-privileges:true `
---stop-timeout 20 `
--p 0.0.0.0:3080:3080 `
---env-file "C:\DSH\.env" `
---tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 `
--v "C:\DSH\workspace:/home/node" `
--v "C:\DSH\.dsh:/home/node/.dsh" `
-dsh-container:latest
+Подготовьте `~/dsh` и `~/dsh/.env`, как в разделе выше (если ещё не сделали), и соберите образ:
+
+```bash
+cd ~/dsh-container
+docker build --no-cache -t dsh-container:latest .
 ```
 
-После успешного прохождения проверки работоспособности (health check) откройте <http://localhost:3080>. Этот вариант предназначен для временного ознакомления: при удалении контейнера все настройки и данные рабочей области будут потеряны.
+```bash
+docker run -d \
+  --name dsh-container \
+  --restart unless-stopped \
+  --init \
+  --read-only \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
+  --stop-timeout 20 \
+  -p 127.0.0.1:3080:3080 \
+  --env-file ~/dsh/.env \
+  --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 \
+  --mount type=bind,src="$HOME/dsh/workspace",dst=/home/node \
+  --mount type=bind,src="$HOME/dsh/dsh-home",dst=/home/node/.dsh \
+  dsh-container:latest
+```
 
-Для доступа из локальной сети (LAN) или через обратный прокси-сервер (reverse proxy) добавьте параметр `-e "DSH_CONTAINER_KEY=ваш-секретный-ключ"`, чтобы включить аутентификацию администратора. Подробности о проверке ключа, работе файлов cookie, настройке публичного URL и требованиях к обратному прокси-серверу можно найти в [руководстве](docs/guide.en.md).
+После успешного прохождения проверки работоспособности (health check) откройте <http://localhost:3080>. Данные хранятся в `~/dsh/workspace` (рабочая область) и `~/dsh/dsh-home` (настройки DSH) и сохраняются после удаления контейнера; чтобы удалить их, удалите эти каталоги вручную.
+
+Для доступа из локальной сети (LAN) или через обратный прокси-сервер (reverse proxy) откройте порт на нужном интерфейсе (`-p 0.0.0.0:3080:3080` для Docker или `DSH_CONTAINER_BIND_ADDRESS=0.0.0.0` в `~/dsh/.env` для Docker Compose), укажите фактические имена хостов/IP в `DSH_CONTAINER_TRUSTED_HOSTS` и добавьте параметр `-e "DSH_CONTAINER_KEY=ваш-секретный-ключ"` (или задайте его в `~/dsh/.env`), чтобы включить аутентификацию администратора. Подробности о проверке ключа, работе файлов cookie, настройке публичного URL и требованиях к обратному прокси-серверу можно найти в [руководстве](docs/guide.md).
+
+## Windows: запуск через WSL 2
+
+На Windows рекомендуется запускать контейнер внутри **WSL 2** с Docker Desktop и включённой интеграцией WSL:
+
+1. Установите Docker Desktop. В **Settings → General** убедитесь, что используется **WSL 2**; если доступен выбор Virtual Machine Manager, не выбирайте Docker VMM — он не поддерживает bind-монтирование путей из WSL-дистрибутивов.
+2. В **Settings → Resources → WSL Integration** включите интеграцию для нужного дистрибутива (например, Ubuntu) и нажмите **Apply & restart**.
+3. Проверьте в терминале Ubuntu, что команды доступны:
+   ```bash
+   docker version
+   docker compose version
+   ```
+4. Клонируйте репозиторий и выполняйте команды из быстрого старта в терминале Ubuntu. Проект (`~/dsh-container`) и данные (`~/dsh`) должны находиться в файловой системе Linux, а не на диске `C:` или в `/mnt/c`.
+
+Файловая система WSL 2 (ext4) даёт нативную скорость ввода-вывода, корректные права и владельца UID/GID 1000, символические ссылки и события изменения файлов (inotify). Bind-монтирование каталогов с дисков Windows (`-v "C:\DSH\workspace:/home/node"`) и работа с `/mnt/c` проходят через медленный слой 9p и часто приводят к проблемам с правами, отслеживанием изменений файлов и производительностью — для рабочей области DSH, где агент активно читает и изменяет множество файлов, это особенно заметно. Поэтому не используйте Windows-пути в качестве источника bind mount. Команда `sudo chown -R 1000:1000 ~/dsh` нужна, потому что контейнер работает от пользователя с UID/GID 1000, а файлы на ext4 сохраняют владельца.
+
+### Доступ к рабочей области
+
+Внутри контейнера рабочая область находится в `/home/node` и соответствует `~/dsh/workspace` в Ubuntu; настройки DSH лежат в `~/dsh/dsh-home` (в контейнере `/home/node/.dsh`).
+
+- Из браузера Windows веб-интерфейс доступен по <http://localhost:3080>: Docker Desktop пробрасывает опубликованный в WSL порт на localhost Windows.
+- Из Проводника Windows каталог открывается по пути `\\wsl$\Ubuntu\home\<пользователь>\dsh\workspace` (или `\\wsl.localhost\Ubuntu\...`). Имя дистрибутива уточните командой `wsl -l -v`, имя пользователя — командой `whoami` в Ubuntu.
+- Для редактирования файлов из Windows используйте VS Code с расширением WSL (`code ~/dsh/workspace` из терминала Ubuntu). Доступ через `\\wsl$` удобен для разовых операций, но постоянная работа с файлами через него медленнее, чем нативная в WSL.
+- Резервную копию данных и настроек делайте из WSL (например, архивируя `~/dsh`), а не копированием через `C:`.
+
+Подробнее: [Docker Desktop WSL 2 backend](https://docs.docker.com/desktop/features/wsl/) и [Working across Windows and Linux file systems](https://learn.microsoft.com/windows/wsl/filesystems).
 
 ## Документация
 
-В [полном руководстве](docs/guide.en.md) рассматриваются вопросы постоянного развертывания, доступа из локальной сети, конфигурации, управления через веб-интерфейс, безопасности и обновлений.
+В [полном руководстве](docs/guide.md) рассматриваются вопросы постоянного развертывания, доступа из локальной сети, конфигурации, управления через веб-интерфейс, безопасности и обновлений.
 
 ## Лицензия
 

@@ -17,7 +17,7 @@ services:
     ports:
       - "${DSH_CONTAINER_BIND_ADDRESS:-127.0.0.1}:${DSH_CONTAINER_PORT:-3080}:${DSH_CONTAINER_RELAY_PORT:-3080}"
     env_file:
-      - .env
+      - ${HOME}/dsh/.env
     environment:
       DSH_HOME: /home/node/.dsh
       DSH_PERMISSION_MODE: danger-full-access
@@ -28,10 +28,10 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
       - type: bind
-        source: ./workspace
+        source: ${HOME}/dsh/workspace
         target: /home/node
       - type: bind
-        source: ./.dsh
+        source: ${HOME}/dsh/dsh-home
         target: /home/node/.dsh
     tmpfs:
       - /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777

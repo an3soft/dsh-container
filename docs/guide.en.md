@@ -11,15 +11,19 @@ This guide covers persistent deployment, LAN access, configuration, Web UI manag
 
 ### Docker Compose
 
-The repository's Compose file builds the image locally:
+The repository's `docker-compose.yaml` builds and runs the container locally (run these commands in Linux or WSL 2):
 
-```cmd
-copy .env.example C:\DSH\.env
-mkdir C:\DSH\.dsh C:\DSH\workspace
-docker compose build --no-cache
+```bash
+cd ~/dsh-container
+mkdir -p ~/dsh/workspace ~/dsh/dsh-home
+[ -f ~/dsh/.env ] || cp .env.example ~/dsh/.env
+chmod 600 ~/dsh/.env
+sudo chown -R 1000:1000 ~/dsh
+docker compose --env-file ~/dsh/.env build --no-cache
+docker compose --env-file ~/dsh/.env up -d
 ```
 
-Compose enables persistent bind mounts, a read-only root filesystem, `no-new-privileges`, all-capability dropping, and the `unless-stopped` restart policy by default.
+Compose enables persistent bind mounts from `~/dsh/workspace` and `~/dsh/dsh-home`, a read-only root filesystem, `no-new-privileges`, all-capability dropping, and the `unless-stopped` restart policy by default.
 
 ### Persistent deployment
 
@@ -49,16 +53,16 @@ Docker initializes named volumes with the correct ownership.
 To let the Agent work directly in host directories, replace the named volumes with bind mounts:
 
 ```sh
-mkdir -p .dsh workspace
-sudo chown -R 1000:1000 .dsh workspace
+mkdir -p ~/dsh/workspace ~/dsh/dsh-home
+sudo chown -R 1000:1000 ~/dsh
 
--v "$(pwd)/workspace:/home/node" \
--v "$(pwd)/.dsh:/home/node/.dsh" \
+-v "$HOME/dsh/workspace:/home/node" \
+-v "$HOME/dsh/dsh-home:/home/node/.dsh" \
 ```
 
 The image runs as UID 1000, so bind-mounted directories must be writable by that user.
 
-Open <http://localhost:3080> after the health check passes. Settings and workspace data live inside the container and are lost when it is removed.
+Open <http://localhost:3080> after the health check passes. Settings and workspace data survive container recreation: remove named volumes with `docker volume rm dsh-workspace dsh-config`, or delete bind-mounted directories manually.
 
 ## LAN access
 
